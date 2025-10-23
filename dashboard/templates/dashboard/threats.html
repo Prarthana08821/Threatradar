@@ -1,0 +1,209 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Threats Overview | ThreatRadar</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      background: radial-gradient(circle at top left, #0a0f1a, #000);
+      font-family: 'Inter', sans-serif;
+      color: #fff;
+      overflow-x: hidden;
+    }
+    .card {
+      background: rgba(30, 41, 59, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 1rem;
+      transition: all 0.3s ease;
+    }
+    .card:hover {
+      border-color: rgba(0, 191, 255, 0.4);
+      box-shadow: 0 0 20px rgba(0, 191, 255, 0.15);
+    }
+    .glow {
+      animation: fadeIn 0.6s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .nav-link {
+      color: #cbd5e1;
+      font-weight: 500;
+      transition: 0.3s;
+    }
+    .nav-link:hover {
+      color: #00bcd4;
+    }
+    .active-link {
+      color: #00bcd4;
+      border-bottom: 2px solid #00bcd4;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col p-8">
+
+  <!-- 🌐 NAVBAR -->
+  <nav class="flex justify-between items-center mb-10 bg-gray-900/60 px-6 py-4 rounded-2xl border border-gray-700 shadow-lg">
+    <div class="text-2xl font-bold text-cyan-400">ThreatRadar</div>
+    <div class="flex space-x-8">
+      <a href="{% url 'dashboard' %}">Dashboard</a>
+      <a href="{% url 'threats' %}">Threats</a>
+      <a href="{% url 'metrics' %}">Metrics</a>
+    </div>
+  </nav>
+
+  <!-- HEADER -->
+  <div>
+    <h1 class="text-4xl font-extrabold mb-2 text-white">Threats Overview</h1>
+    <p class="text-gray-400 mb-6">Monitor your threats. Filter, analyze, and export threat data easily.</p>
+  </div>
+
+  <!-- SEARCH + EXPORT -->
+  <div class="flex flex-col md:flex-row items-center mb-8 gap-4">
+    <input id="searchInput" type="text" placeholder="Search by IP, Type, or Severity..."
+      class="flex-1 p-3 rounded-lg bg-gray-800 text-gray-200 placeholder-gray-500 border border-gray-700 focus:ring-2 focus:ring-cyan-500 outline-none" />
+    <button onclick="exportCSV()"
+      class="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-lg font-semibold transition">Export CSV</button>
+  </div>
+
+  <!-- MAIN CONTENT GRID -->
+  <div class="grid md:grid-cols-2 gap-8 flex-1 h-[75vh]">
+    <!-- Threat Feed -->
+    <div class="card p-6 overflow-y-auto">
+      <h2 class="text-cyan-400 font-semibold mb-4 text-lg">Threat Feed</h2>
+      <ul id="threatFeed" class="space-y-3 text-gray-300"></ul>
+    </div>
+
+    <!-- Threat Severity Chart -->
+    <div class="card p-6 flex flex-col justify-center items-center">
+      <h2 class="text-cyan-400 font-semibold mb-4 text-lg">Threat Severity Chart</h2>
+      <canvas id="threatChart" class="w-full h-full"></canvas>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="text-center mt-8 text-gray-500 text-sm">
+    &copy; 2025 ThreatRadar - Real-Time Cyber Intelligence
+  </footer>
+
+  <script>
+    let allThreats = [];
+    let chartInstance = null;
+
+    async function loadThreatData() {
+      try {
+        const res = await fetch("/api/threats/");
+        const data = await res.json();
+        allThreats = data;
+        displayThreatFeed(data);
+        updateChart(data);
+      } catch (err) {
+        console.error("Error fetching threats:", err);
+      }
+    }
+
+    function displayThreatFeed(data) {
+      const feed = document.getElementById("threatFeed");
+      feed.innerHTML = "";
+
+      if (data.length === 0) {
+        feed.innerHTML = `<li class="text-gray-500">No threats detected.</li>`;
+        return;
+      }
+
+      data.forEach(threat => {
+        const li = document.createElement("li");
+        li.className = "p-4 bg-gray-800/70 rounded-md hover:bg-gray-700 glow";
+        li.innerHTML = `
+          <div class="flex justify-between items-center">
+            <div>
+              <span class="font-semibold text-white">${threat.ip}</span> — ${threat.type}
+            </div>
+            <span class="text-sm font-medium px-2 py-1 rounded-md ${
+              threat.severity === "High"
+                ? "bg-red-500/30 text-red-400"
+                : threat.severity === "Medium"
+                ? "bg-yellow-500/30 text-yellow-300"
+                : "bg-green-500/30 text-green-300"
+            }">${threat.severity}</span>
+          </div>
+        `;
+        feed.appendChild(li);
+      });
+    }
+
+    function updateChart(data) {
+      const ctx = document.getElementById("threatChart").getContext("2d");
+      const counts = { Low: 0, Medium: 0, High: 0 };
+      data.forEach(t => counts[t.severity] = (counts[t.severity] || 0) + 1);
+
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: Object.keys(counts),
+          datasets: [{
+            data: Object.values(counts),
+            backgroundColor: ["#00bcd4", "#ffeb3b", "#f44336"],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          plugins: {
+            legend: { labels: { color: "white" } }
+          }
+        }
+      });
+    }
+
+    function exportCSV() {
+      if (allThreats.length === 0) {
+        alert("No data to export!");
+        return;
+      }
+
+      const headers = Object.keys(allThreats[0]);
+      const csv = [
+        headers.join(","),
+        ...allThreats.map(obj => headers.map(h => obj[h]).join(","))
+      ].join("\n");
+
+      const blob = new Blob([csv], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "threats_data.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // 🔍 Filter functionality
+    document.getElementById("searchInput").addEventListener("input", e => {
+      const q = e.target.value.toLowerCase();
+      const filtered = allThreats.filter(t =>
+        t.ip.toLowerCase().includes(q) ||
+        t.type.toLowerCase().includes(q) ||
+        t.severity.toLowerCase().includes(q)
+      );
+      displayThreatFeed(filtered);
+      updateChart(filtered);
+    });
+
+    // 🔄 Auto refresh every 2 seconds
+    setInterval(loadThreatData, 2000);
+    loadThreatData();
+  </script>
+</body>
+</html>

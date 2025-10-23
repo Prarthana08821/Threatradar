@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cybersecurity Dashboard</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Leaflet.js -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+  <style>
+    body {
+      background-color: #0a0f24;
+      color: #ffffff;
+      font-family: "Poppins", sans-serif;
+      overflow-x: hidden;
+    }
+    .section {
+      margin-top: 2rem;
+      padding: 1rem;
+      background-color: #111933;
+      border-radius: 1rem;
+      box-shadow: 0 0 10px rgba(0,255,255,0.2);
+    }
+    .neon-text {
+      color: #00ffff;
+      text-shadow: 0 0 5px #00ffff, 0 0 10px #00ffff;
+    }
+    .btn {
+      background-color: #00ffff;
+      color: #000;
+      font-weight: 600;
+      padding: 0.5rem 1rem;
+      border-radius: 0.5rem;
+      transition: 0.3s;
+    }
+    .btn:hover {
+      background-color: #0ff5;
+      transform: scale(1.05);
+    }
+    canvas {
+      background-color: #0f172a;
+      border-radius: 1rem;
+      padding: 1rem;
+    }
+    #map {
+      height: 300px;
+      border-radius: 1rem;
+    }
+    nav a { color: #0ff; transition:0.2s; font-weight:600; }
+    nav a:hover { color:#ff2d95; text-shadow:0 0 10px #ff2d95; }
+  </style>
+</head>
+
+<body class="relative min-h-screen">
+
+  <!-- NAVBAR -->
+  <!-- NAVBAR -->
+<nav class="fixed top-0 left-0 w-full bg-black/40 backdrop-blur-lg z-50 flex justify-between items-center py-3 px-6">
+  <a href="dashboard.html" class="text-xl font-bold neon-text">⚡ ThreatRadar</a>
+  <div class="flex space-x-3">
+    <a href="dashboard.html" class="nav-link px-3 py-2 rounded-md bg-white/5 hover:bg-white/10">Dashboard</a>
+    <a href="metrics.html" class="nav-link px-3 py-2 rounded-md bg-white/5 hover:bg-white/10">Metrics</a>
+    <a href="threats.html" class="nav-link px-3 py-2 rounded-md bg-white/5 hover:bg-white/10">Threats</a>
+  </div>
+</nav>
+
+<script>
+  // Highlight the current page link
+  const links = document.querySelectorAll('.nav-link');
+  const currentPage = window.location.pathname.split('/').pop(); // get current file name
+
+  links.forEach(link => {
+    const linkPage = link.getAttribute('href');
+    if(linkPage === currentPage) {
+      link.classList.add('bg-white/20'); // highlight current page
+      link.classList.add('text-white'); // optional: make text brighter
+    }
+  });
+</script>
+
+  <!-- PAGE CONTENT -->
+  <div class="mt-16 p-6">
+
+    <h1 class="text-4xl font-bold text-center neon-text mb-8">Cybersecurity Monitoring Dashboard</h1>
+
+    <!-- STATUS CARDS -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="section text-center">
+        <h2 class="text-xl font-semibold">Active Threats</h2>
+        <p class="text-4xl text-red-400 font-bold" id="activeThreats">23</p>
+      </div>
+      <div class="section text-center">
+        <h2 class="text-xl font-semibold">Blocked Attacks</h2>
+        <p class="text-4xl text-green-400 font-bold" id="blockedAttacks">109</p>
+      </div>
+      <div class="section text-center">
+        <h2 class="text-xl font-semibold">System Uptime</h2>
+        <p class="text-4xl text-yellow-400 font-bold" id="systemUptime">99.98%</p>
+      </div>
+    </div>
+
+    <!-- TRAFFIC CHART -->
+    <section class="section mt-6">
+      <h2 class="text-3xl font-bold neon-text mb-4 text-center">Traffic Analysis</h2>
+      <canvas id="trafficChart" height="160"></canvas>
+    </section>
+
+    <!-- NETWORK TRAFFIC GRAPH -->
+    <section class="section">
+      <h2 class="text-3xl font-bold neon-text mb-4 text-center">Network Traffic Graph</h2>
+      <p class="text-center text-sm mb-4 text-gray-300">Comparison of Total Bytes vs Flagged Bytes</p>
+      <canvas id="networkTrafficGraph" height="160"></canvas>
+    </section>
+
+    <!-- ATTACK MAP -->
+    <section class="section mt-6">
+      <h2 class="text-3xl font-bold neon-text mb-4 text-center">Live Attack Map</h2>
+      <div id="map"></div>
+    </section>
+
+    <!-- QUICK ACTIONS -->
+    <section class="section mt-6 text-center">
+      <h2 class="text-2xl font-bold neon-text mb-4">Quick Actions</h2>
+      <div class="flex justify-center gap-4 flex-wrap">
+        <button class="btn" onclick="scanNetwork()">Scan Network</button>
+        <button class="btn" onclick="refreshData()">Refresh Data</button>
+        <button class="btn" onclick="alert('Firewall Updated!')">Update Firewall</button>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="text-center mt-6 text-gray-400 text-sm">
+      © 2025 CyberShield | Real-Time Security Insights
+    </footer>
+
+  </div>
+
+  <!-- JAVASCRIPT -->
+  <script>
+    // ==========================
+    // TRAFFIC CHART
+    // ==========================
+    const ctx = document.getElementById("trafficChart").getContext("2d");
+    const trafficChart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: ["HTTP", "HTTPS", "FTP", "SSH", "SMTP", "DNS"],
+        datasets: [{
+          label: "Packets",
+          data: [120, 300, 90, 160, 80, 200],
+          backgroundColor: "#00ffff"
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { labels: { color: "#fff" } }
+        },
+        scales: {
+          x: { ticks: { color: "#fff" }, grid: { color: "rgba(255,255,255,0.1)" } },
+          y: { ticks: { color: "#fff" }, grid: { color: "rgba(255,255,255,0.1)" } }
+        }
+      }
+    });
+
+    // ==========================
+    // NETWORK TRAFFIC GRAPH
+    // ==========================
+    const trafficGraphData = {
+      labels: ["10:00", "10:10", "10:20", "10:30", "10:40", "10:50", "11:00"],
+      totalBytes: [200, 250, 400, 380, 460, 420, 500],
+      flaggedBytes: [20, 25, 60, 45, 50, 30, 40]
+    };
+
+    const ctxTrafficGraph = document.getElementById("networkTrafficGraph").getContext("2d");
+    const networkTrafficGraph = new Chart(ctxTrafficGraph, {
+      type: "line",
+      data: {
+        labels: trafficGraphData.labels,
+        datasets: [
+          {
+            label: "Total Bytes",
+            data: trafficGraphData.totalBytes,
+            borderColor: "#00ffff",
+            backgroundColor: "rgba(0,255,255,0.15)",
+            borderWidth: 2,
+            tension: 0.3,
+            fill: true,
+            pointRadius: 3
+          },
+          {
+            label: "Flagged Bytes",
+            data: trafficGraphData.flaggedBytes,
+            borderColor: "#ff2d95",
+            backgroundColor: "rgba(255,45,149,0.15)",
+            borderWidth: 2,
+            tension: 0.3,
+            fill: true,
+            pointRadius: 3
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: {
+            title: { display: true, text: "Bytes (KB)", color: "#0ff" },
+            ticks: { color: "#fff" },
+            grid: { color: "rgba(255,255,255,0.1)" }
+          },
+          x: {
+            title: { display: true, text: "Time", color: "#0ff" },
+            ticks: { color: "#fff" },
+            grid: { color: "rgba(255,255,255,0.1)" }
+          }
+        },
+        plugins: {
+          legend: { labels: { color: "#fff" } },
+          tooltip: {
+            backgroundColor: "rgba(0,0,0,0.8)",
+            borderColor: "#0ff",
+            borderWidth: 1
+          }
+        }
+      }
+    });
+
+    setInterval(() => {
+      const now = new Date();
+      const label = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const newTotal = Math.floor(Math.random() * 500) + 300;
+      const newFlagged = Math.floor(newTotal * Math.random() * 0.2);
+      trafficGraphData.labels.push(label);
+      trafficGraphData.totalBytes.push(newTotal);
+      trafficGraphData.flaggedBytes.push(newFlagged);
+
+      if (trafficGraphData.labels.length > 8) {
+        trafficGraphData.labels.shift();
+        trafficGraphData.totalBytes.shift();
+        trafficGraphData.flaggedBytes.shift();
+      }
+
+      networkTrafficGraph.update();
+    }, 5000);
+
+    // ==========================
+    // MAP INITIALIZATION
+    // ==========================
+    const map = L.map("map").setView([20, 78], 4);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    const attacks = [
+      { city: "Mumbai", coords: [19.076, 72.8777] },
+      { city: "Delhi", coords: [28.6139, 77.2090] },
+      { city: "Bangalore", coords: [12.9716, 77.5946] }
+    ];
+
+    attacks.forEach(a => {
+      L.circle(a.coords, {
+        color: "red",
+        fillColor: "#f03",
+        fillOpacity: 0.5,
+        radius: 40000
+      }).addTo(map).bindPopup(`<b>Attack detected in ${a.city}</b>`);
+    });
+
+    // ==========================
+    // BUTTON FUNCTIONS
+    // ==========================
+    function scanNetwork() {
+      alert("Network Scan Started...");
+    }
+
+    function refreshData() {
+      document.getElementById("activeThreats").textContent = Math.floor(Math.random() * 50);
+      document.getElementById("blockedAttacks").textContent = Math.floor(Math.random() * 200);
+      document.getElementById("systemUptime").textContent = (99 + Math.random()).toFixed(2) + "%";
+      alert("Dashboard data refreshed!");
+    }
+  </script>
+
+</body>
+</html>

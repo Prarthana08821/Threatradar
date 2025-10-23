@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}Threat Radar{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'neon/css/styles.css' %}">
+</head>
+<body class="neon-body">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">THREAT<span>RADAR</span></div>
+      <nav class="nav">
+        <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="{% url 'threat' %}" class="nav-link {% if request.resolver_match.url_name == 'threat' %}active{% endif %}">Threat</a>
+        <a href="{% url 'metrics' %}" class="nav-link {% if request.resolver_match.url_name == 'metrics' %}active{% endif %}">Metrics</a>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="search">
+          <input placeholder="Search alerts, IPs, assets..." />
+        </div>
+        <div class="top-actions">
+          <div class="user">Admin</div>
+        </div>
+      </header>
+
+      <section class="content">{% block content %}{% endblock %}</section>
+      <footer class="footer">© {{ year }} ThreatRadar</footer>
+    </main>
+  </div>
+
+  <script src="{% static 'neon/js/scripts.js' %}"></script>
+</body>
+</html>

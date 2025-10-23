@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>ThreatRadar — Metrics</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root{--bg1:#071021;--neon-a:#00ffe1;--neon-b:#ff2d95;--neon-c:#ffd500;}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;color:#f1f1f1;background:var(--bg1);scroll-behavior:smooth;}
+.neon-bg::before{content:"";position:absolute;inset:-40%;background:linear-gradient(45deg, rgba(0,255,225,0.06), rgba(255,45,149,0.06), rgba(255,213,0,0.06));filter:blur(80px);animation:bgShift 25s linear infinite;z-index:0;}
+@keyframes bgShift{0%{transform:translate(-15%,-15%) rotate(0deg);}50%{transform:translate(15%,15%) rotate(180deg);}100%{transform:translate(-15%,-15%) rotate(360deg);}}
+nav{height:64px;}
+.section{min-height:calc(100vh-64px);padding:2rem;display:flex;flex-direction:column;justify-content:flex-start;gap:1rem;position:relative;z-index:10;}
+.card{background:rgba(255,255,255,0.05);backdrop-filter:blur(12px);border-radius:1rem;box-shadow:0 0 20px rgba(0,255,225,0.05);transition:transform 0.2s;}
+.card:hover{transform:translateY(-3px);box-shadow:0 0 28px rgba(0,255,225,0.12);}
+.neon-text{text-shadow:0 0 8px rgba(0,255,225,0.08);}
+.chart-pulse{animation:chartPulse .9s ease-out;}
+@keyframes chartPulse{0%{box-shadow:0 0 0 rgba(0,255,225,0);transform:scale(0.995);}40%{box-shadow:0 0 28px rgba(0,255,225,0.12);transform:scale(1.005);}100%{box-shadow:none;transform:scale(1);}}
+</style>
+</head>
+<body class="relative neon-bg min-h-screen">
+
+<!-- Navbar -->
+<nav class="fixed top-0 left-0 w-full bg-gray-800 bg-opacity-80 backdrop-blur-lg z-50 flex justify-between items-center py-4 px-6">
+  <a href="#" class="text-xl font-semibold neon-text">⚡ ThreatRadar</a>
+  <div class="space-x-3">
+    <a href="dashboard.html" class="px-3 py-2 rounded-md bg-white/5 hover:bg-white/10">Dashboard</a>
+    <a href="metrics.html" class="px-3 py-2 rounded-md bg-white/5 hover:bg-white/10 neon-text font-semibold">Metrics</a>
+    <a href="threats.html" class="px-3 py-2 rounded-md bg-white/5 hover:bg-white/10">Threats</a>
+  </div>
+</nav>
+
+<div class="flex flex-col mt-16">
+
+  <!-- SECTION 1: Metrics Overview -->
+  <section id="overview" class="section">
+    <h1 class="text-4xl font-bold neon-text mb-3">Metrics & Analytics</h1>
+    <p class="text-slate-400">Charts update in real-time and pulse briefly to draw attention.</p>
+  </section>
+
+  <!-- SECTION 2: Charts -->
+  <section class="section flex flex-col gap-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="card p-5">
+        <h3 class="font-semibold text-lg mb-3 text-cyan-300">Traffic by Protocol</h3>
+        <canvas id="protoChart" class="rounded-md bg-white/10 p-2" height="220"></canvas>
+      </div>
+      <div class="card p-5">
+        <h3 class="font-semibold text-lg mb-3 text-cyan-300">Threats Over Time</h3>
+        <canvas id="threatsOverTime" class="rounded-md bg-white/10 p-2" height="220"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: Metric Summary -->
+  <section class="section">
+    <div class="card p-5">
+      <h3 class="font-semibold text-lg mb-3 text-cyan-300">Metric Summary</h3>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="p-4 rounded-md bg-white/10"><div class="text-sm text-slate-400">Total Packets</div><div id="totPackets" class="text-xl font-bold mt-2">—</div></div>
+        <div class="p-4 rounded-md bg-white/10"><div class="text-sm text-slate-400">Active Threats</div><div id="activeThreats" class="text-xl font-bold mt-2">—</div></div>
+        <div class="p-4 rounded-md bg-white/10"><div class="text-sm text-slate-400">Avg Latency</div><div id="avgLat" class="text-xl font-bold mt-2">— ms</div></div>
+        <div class="p-4 rounded-md bg-white/10"><div class="text-sm text-slate-400">Flagged Bytes</div><div id="flagBytes" class="text-xl font-bold mt-2">—</div></div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+const protoCtx = document.getElementById('protoChart').getContext('2d');
+const protoChart = new Chart(protoCtx, {
+  type: 'doughnut',
+  data: {
+    labels:['HTTP','HTTPS','TCP','UDP','Other'],
+    datasets:[{data:[45,30,15,6,4], backgroundColor:['rgba(0,255,225,0.9)','rgba(255,45,149,0.9)','rgba(255,213,0,0.9)','rgba(120,120,255,0.9)','rgba(200,200,200,0.6)'], hoverOffset:6}]
+  },
+  options:{ plugins:{legend:{position:'bottom'}}, animation:{duration:700} }
+});
+
+const tCtx = document.getElementById('threatsOverTime').getContext('2d');
+const tData = { labels:Array.from({length:10},(_,i)=>`${i*2}s`), datasets:[{label:'Threats', data:Array.from({length:10},()=>Math.floor(Math.random()*5)), backgroundColor:'rgba(255,69,69,0.14)', borderColor:'rgba(255,69,69,0.95)', tension:0.3, fill:true}] };
+const threatsChart = new Chart(tCtx,{ type:'line', data:tData, options:{ animation:{duration:700} } });
+
+const totPacketsEl = document.getElementById('totPackets');
+const activeThreatsEl = document.getElementById('activeThreats');
+const avgLatEl = document.getElementById('avgLat');
+const flagBytesEl = document.getElementById('flagBytes');
+
+function updateMetrics(){
+  const a = Math.max(10, Math.floor(Math.random()*60));
+  const b = Math.max(10, Math.floor(Math.random()*(80-a)));
+  const c = Math.max(5, Math.floor(Math.random()*30));
+  const d = Math.max(1, Math.floor(Math.random()*15));
+  const e = Math.max(1, 100-(a+b+c+d));
+  protoChart.data.datasets[0].data = [a,b,c,d,e];
+  protoChart.update();
+  document.getElementById('protoChart').classList.add('chart-pulse');
+  setTimeout(()=>document.getElementById('protoChart').classList.remove('chart-pulse'),900);
+
+  const nextThreats = Math.floor(Math.random()*7);
+  tData.datasets[0].data.push(nextThreats);
+  if(tData.datasets[0].data.length>12)tData.datasets[0].data.shift();
+  threatsChart.update();
+  document.getElementById('threatsOverTime').classList.add('chart-pulse');
+  setTimeout(()=>document.getElementById('threatsOverTime').classList.remove('chart-pulse'),900);
+
+  totPacketsEl.innerText=(Math.floor(Math.random()*900000)+10000).toLocaleString();
+  activeThreatsEl.innerText=Math.floor(Math.random()*18);
+  avgLatEl.innerText=Math.floor(Math.random()*220)+' ms';
+  flagBytesEl.innerText=(Math.floor(Math.random()*900000)+1000).toLocaleString();
+}
+
+setInterval(updateMetrics,2000);
+updateMetrics();
+</script>
+</body>
+</html>
